@@ -83,7 +83,7 @@ from .cloud_crypto import (
 # still untested. Do not treat the unverified ones as usable.
 REGION_BASE_URLS: dict[str, str] = {
     "EU": "https://rpc-ger.aqara.com/app/v1.0/lumi",  # confirmed from auth4.log
-    "US": "https://rpc-us.aqara.com/app/v1.0/lumi",  # WRONG: nginx 500 (2026-08-14)
+    "US": "https://aiot-rpc-usa.aqara.com/app/v1.0/lumi",  # Aqara-documented US app server
     "CN": "https://rpc.aqara.com/app/v1.0/lumi",  # WRONG: nginx 500 (2026-08-14)
     "KR": "https://rpc-kr.aqara.com/app/v1.0/lumi",  # reaches the app layer (2026-08-14)
     "RU": "https://rpc-ru.aqara.com/app/v1.0/lumi",  # inferred pattern, untested
@@ -358,7 +358,12 @@ def _request_json(
         # Serialize compactly (no spaces) so the body matches the exact bytes
         # the Aqara app signs/sends; okhttp+gson emit `{"deviceId":"..."}`
         # with no space.
-        body_str = json.dumps(payload, separators=(",", ":")) if payload else ""
+        # US server (aiot-rpc-usa) rejects /dev/query with code 106 unless the
+        # body is the literal "{}" (verified live); other regions keep empty.
+        if payload == {} and "aiot-rpc-usa" in url:
+            body_str = "{}"
+        else:
+            body_str = json.dumps(payload, separators=(",", ":")) if payload else ""
         # El Sign SIEMPRE se calcula sobre el PLAINTEXT (body_str), aunque el
         # cuerpo viaje cifrado. Con cifrado x-aes128gcm se envia el BLOB pero
         # se firma el claro. Un body vacio no manda ni siquiera "{}".
